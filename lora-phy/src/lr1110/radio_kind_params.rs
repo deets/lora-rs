@@ -1313,22 +1313,22 @@ impl RampTime {
 /// Get the LoRa reception input delay for a given bandwidth
 ///
 /// This delay depends on the radio's digital filter settling time.
-/// Values are from SWDR001 for the common LoRaWAN bandwidths.
-pub fn lora_rx_input_delay_in_us(bandwidth: Bandwidth) -> u32 {
+/// Values are from SWDR001 for the common LoRaWAN bandwidths. `None` for
+/// the 2.4 GHz bandwidths, which only the SX128x has.
+pub fn lora_rx_input_delay_in_us(bandwidth: Bandwidth) -> Option<u32> {
     match bandwidth {
-        Bandwidth::_500KHz => 16,
-        Bandwidth::_250KHz => 31,
-        Bandwidth::_125KHz => 57,
+        Bandwidth::_500KHz => Some(16),
+        Bandwidth::_250KHz => Some(31),
+        Bandwidth::_125KHz => Some(57),
         // Lower bandwidths have longer settling times (extrapolated)
-        Bandwidth::_62KHz => 114,
-        Bandwidth::_41KHz => 171,
-        Bandwidth::_31KHz => 228,
-        Bandwidth::_20KHz => 342,
-        Bandwidth::_15KHz => 456,
-        Bandwidth::_10KHz => 684,
-        Bandwidth::_7KHz => 912,
-        // The others aren't supported, maybe turn into Option<u32>
-        _ => 1000,
+        Bandwidth::_62KHz => Some(114),
+        Bandwidth::_41KHz => Some(171),
+        Bandwidth::_31KHz => Some(228),
+        Bandwidth::_20KHz => Some(342),
+        Bandwidth::_15KHz => Some(456),
+        Bandwidth::_10KHz => Some(684),
+        Bandwidth::_7KHz => Some(912),
+        Bandwidth::_200KHz | Bandwidth::_400KHz | Bandwidth::_800KHz | Bandwidth::_1600KHz => None,
     }
 }
 
@@ -1350,11 +1350,17 @@ pub fn lora_symbol_time_in_us(spreading_factor: SpreadingFactor, bandwidth: Band
 /// - 2 symbol times (for synchronization)
 /// - RX done IRQ processing time
 ///
-/// This timing is useful for LoRaWAN RX window calculations.
-pub fn delay_between_last_bit_sent_and_rx_done_in_us(spreading_factor: SpreadingFactor, bandwidth: Bandwidth) -> u32 {
-    lora_rx_input_delay_in_us(bandwidth)
-        + 2 * lora_symbol_time_in_us(spreading_factor, bandwidth)
-        + RX_DONE_IRQ_PROCESSING_TIME_IN_US
+/// This timing is useful for LoRaWAN RX window calculations. `None` for a
+/// bandwidth the chip does not have.
+pub fn delay_between_last_bit_sent_and_rx_done_in_us(
+    spreading_factor: SpreadingFactor,
+    bandwidth: Bandwidth,
+) -> Option<u32> {
+    Some(
+        lora_rx_input_delay_in_us(bandwidth)?
+            + 2 * lora_symbol_time_in_us(spreading_factor, bandwidth)
+            + RX_DONE_IRQ_PROCESSING_TIME_IN_US,
+    )
 }
 
 /// Get the time between the last bit sent and the Tx done event
