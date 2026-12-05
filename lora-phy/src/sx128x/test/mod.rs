@@ -354,13 +354,20 @@ async fn test_do_cad() {
     // CadDone with CadDetected reports activity
     let mut radio = get_sx1280();
     radio.spi_mut().prime_read(&[0x15, 0x00], &[0x30, 0x00]);
-    let mut detected = false;
     let state = radio
-        .process_irq_event(RadioMode::ChannelActivityDetection, Some(&mut detected), false)
+        .process_irq_event(RadioMode::ChannelActivityDetection, false)
+        .await
+        .unwrap();
+    assert!(matches!(state, Some(IrqState::CadDetected)));
+
+    // CadDone alone reports a quiet channel
+    let mut radio = get_sx1280();
+    radio.spi_mut().prime_read(&[0x15, 0x00], &[0x10, 0x00]);
+    let state = radio
+        .process_irq_event(RadioMode::ChannelActivityDetection, false)
         .await
         .unwrap();
     assert!(matches!(state, Some(IrqState::Done)));
-    assert!(detected);
 }
 
 #[tokio::test]
@@ -376,7 +383,7 @@ async fn test_clear_irq_status() {
 async fn test_get_irq_status() {
     let mut radio = get_sx1280();
     radio.spi_mut().prime_read(&[0x15, 0x00], &[0x00, 0x01]); // TxDone
-    let state = radio.process_irq_event(RadioMode::Transmit, None, false).await.unwrap();
+    let state = radio.process_irq_event(RadioMode::Transmit, false).await.unwrap();
     assert!(matches!(state, Some(IrqState::Done)));
 
     let mut fixture = CommandStreamFixture::new();
@@ -399,7 +406,7 @@ async fn test_rx_errors_take_precedence_over_rx_done() {
         ] {
             let mut radio = get_sx1280();
             radio.spi_mut().prime_read(&[0x15, 0], &u16::to_be_bytes(flags));
-            let result = radio.process_irq_event(RadioMode::Receive(mode), None, true).await;
+            let result = radio.process_irq_event(RadioMode::Receive(mode), true).await;
             assert!(matches!(result, Err(actual) if actual == error));
         }
     }
@@ -523,7 +530,7 @@ async fn test_tx_continuous_wave() {
 #[tokio::test]
 async fn test_lorawan_setup_rx_uses_a_timed_window() {
     use crate::{LoRa, lorawan_radio::LorawanRadio};
-    use lora_modulation::BaseBandModulationParams;
+    use lora_modulation::{BaseBandModulationParams, Modulation};
     use lorawan_device::async_device::radio::{PhyRxTx, RfConfig, RxConfig, RxMode as LorawanRxMode};
 
     let mut radio = get_sx1280();
@@ -537,7 +544,11 @@ async fn test_lorawan_setup_rx_uses_a_timed_window() {
         .setup_rx(RxConfig {
             rf: RfConfig {
                 frequency: TEST_FREQ_HZ,
-                bb: BaseBandModulationParams::new(SpreadingFactor::_7, Bandwidth::_400KHz, CodingRate::_4_5),
+                modulation: Modulation::LoRa(BaseBandModulationParams::new(
+                    SpreadingFactor::_7,
+                    Bandwidth::_400KHz,
+                    CodingRate::_4_5,
+                )),
                 max_payload_len: 255,
             },
             mode: LorawanRxMode::Single { ms: 10 },

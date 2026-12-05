@@ -162,7 +162,19 @@ where
 
     async fn setup_rx(&mut self, config: RxConfig) -> Result<(), Self::PhyError> {
         let bb = lora_modulation(&config.rf)?;
-        let mode = RxMode::from(config.mode, *bb);
+        let mode = match config.mode {
+            LorawanRxMode::Continuous => RxMode::Continuous,
+            LorawanRxMode::Single { ms } => {
+                const PREAMBLE_SYMBOLS: u16 = 13;
+                let timeout_symbols = PREAMBLE_SYMBOLS.saturating_add(bb.delay_in_symbols_ceil(ms));
+                select_single_rx_mode(
+                    timeout_symbols,
+                    bb.symbol_duration_us(),
+                    RK::MAX_SINGLE_RX_SYMBOLS,
+                    RK::SUPPORTS_TIMED_SINGLE_RX,
+                )
+            }
+        };
         self.setup_rx_mode(config, mode).await
     }
 
