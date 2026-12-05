@@ -252,7 +252,7 @@ impl BaseBandModulationParams {
         len: u8,
     ) -> u32 {
         let sf = self.sf.factor();
-        let coding_rate = self.cr.denom() as u32;
+        let coding_rate = self.cr.denom();
         let payload_bits = len as u32 * 8;
         let frame_bits = payload_bits + 16;
         let bits_per_block = 4 * if sf <= 10 {
