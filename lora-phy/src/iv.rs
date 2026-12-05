@@ -211,7 +211,7 @@ where
     }
 }
 
-/// Base for the InterfaceVariant implementation for Sx126x-based boards
+/// Base for the InterfaceVariant implementation for Sx128x-based boards
 pub struct GenericSx128xInterfaceVariant<CTRL, WAIT> {
     reset: CTRL,
     irq: WAIT,

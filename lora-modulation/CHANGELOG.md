@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## Unreleased
 
+- Breaking: `Bandwidth` gains the SX128x bandwidths (`_200KHz`, `_400KHz`, `_800KHz`, `_1600KHz`) and `CodingRate` its long-interleaving rates (`Li4_5`, `Li4_6`, `Li4_8`)
+- `time_on_air_us` uses the SX128x formula for the 2.4 GHz bandwidths
 - Add basic definitions for FSK and LR-FHSS modulations to support LoRaWAN 1.0.2
 - Move to Rust edition 2024 (requires Rust 1.85+)
 - Add overflow-safe `delay_in_symbols_ceil` and expose `symbol_duration_us`

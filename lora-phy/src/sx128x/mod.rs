@@ -468,11 +468,7 @@ where
         self.intf.iv.await_irq().await
     }
 
-    async fn get_irq_state(
-        &mut self,
-        radio_mode: RadioMode,
-        cad_activity_detected: Option<&mut bool>,
-    ) -> Result<Option<IrqState>, RadioError> {
+    async fn get_irq_state(&mut self, radio_mode: RadioMode) -> Result<Option<IrqState>, RadioError> {
         // Needs a NOP, see 11.9.2
         let write_buffer = [OpCode::GetIrqStatus as u8, 0];
         let mut read_buffer = [0; 2];
@@ -507,10 +503,11 @@ where
             }
             RadioMode::ChannelActivityDetection => {
                 if IrqMask::CadDone.is_set_in(irq_flags) {
-                    if let Some(detected) = cad_activity_detected {
-                        *detected = IrqMask::CadDetected.is_set_in(irq_flags);
-                    }
-                    return Ok(Some(IrqState::Done));
+                    return Ok(Some(if IrqMask::CadDetected.is_set_in(irq_flags) {
+                        IrqState::CadDetected
+                    } else {
+                        IrqState::Done
+                    }));
                 }
             }
             RadioMode::Sleep | RadioMode::Standby | RadioMode::Listen => {
@@ -539,10 +536,9 @@ where
     async fn process_irq_event(
         &mut self,
         radio_mode: RadioMode,
-        cad_activity_detected: Option<&mut bool>,
         clear_interrupts: bool,
     ) -> Result<Option<IrqState>, RadioError> {
-        let irq_state = self.get_irq_state(radio_mode, cad_activity_detected).await;
+        let irq_state = self.get_irq_state(radio_mode).await;
         if clear_interrupts {
             self.clear_irq_status().await?;
         }
